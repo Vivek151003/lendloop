@@ -25,7 +25,7 @@ More detail and the security rationale: [docs/ARCHITECTURE.md](docs/ARCHITECTURE
 
 ## Local setup
 
-Prereqs: Node 20+, Docker. All accounts are free tier. Order matters.
+Prereqs: Node 20.12 or newer (22 or 24 recommended; the Convex CLI crashes on older 20.x), Docker. All accounts are free tier. Order matters.
 
 ### 1. Install
 ```bash
