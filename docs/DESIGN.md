@@ -8,4 +8,5 @@
 - Field (full-colour sections) forest `#0E3B2C`; accent safety orange `#FF5A1F` (always with dark `--on-accent` text, never white).
 - One typeface (Bricolage Grotesque). Five sizes: display, h2, title, body, small.
 - Shape: buttons fully round, surfaces square. No gradients, no resting shadows, no hairlines.
+- App pages (dashboard, admin) reuse the green banner (PageHero) with stat numbers and the closing ring; tools are cards, loans are rows with a coloured status bar.
 - Motion: signature = ring closing on scroll. Supporting = mask-slide headline on load, clip-wipe reveals on scroll, orange sweep on row/button hover. All disabled under `prefers-reduced-motion`; content shows without JS.

@@ -28,13 +28,31 @@ export function ActivityLine({ events }: { events: Activity[] }) {
         ? `Notification ${e.status}`
         : "Automation failed";
   return (
-    <div className="activity">
+    <ul className="acts">
       {events.map((e, i) => (
-        <span key={i}>
-          {i > 0 && " · "}
+        <li key={i} data-bad={e.type === "failure" || e.status === "failed" ? "1" : undefined}>
           {label(e)} {timeAgo(e.at)}
-        </span>
+        </li>
       ))}
+    </ul>
+  );
+}
+
+/** "8 Dec" from YYYY-MM-DD (UTC, so the date never shifts with the viewer's timezone). */
+export function shortDate(iso: string): string {
+  return new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(iso + "T00:00:00Z"));
+}
+
+export function dayCount(start: string, end: string): number {
+  return Math.round((Date.parse(end) - Date.parse(start)) / 86_400_000) + 1;
+}
+
+export function EmptyBlock({ title, text, action }: { title: string; text: string; action?: React.ReactNode }) {
+  return (
+    <div className="emptyblock">
+      <h3>{title}</h3>
+      <p>{text}</p>
+      {action}
     </div>
   );
 }

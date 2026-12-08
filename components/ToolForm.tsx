@@ -24,11 +24,12 @@ export default function ToolForm() {
   }
 
   return (
-    <form className="card" onSubmit={submit}>
+    <form className="panel field" onSubmit={submit}>
+      <h2>List a tool</h2>
       <div className="row">
         <label>
           Name
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name} required />
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={LIMITS.name} placeholder="Cordless drill" required />
         </label>
         <label>
           Category
@@ -45,7 +46,7 @@ export default function ToolForm() {
       </div>
       <label>
         Short description
-        <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={LIMITS.description} rows={2} />
+        <textarea value={description} onChange={(e) => setDescription(e.target.value)} maxLength={LIMITS.description} rows={2} placeholder="18V, two batteries, case included" />
       </label>
       {error && <div className="error" role="alert">{error}</div>}
       <div><button className="btn" disabled={busy}>List tool</button></div>

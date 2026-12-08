@@ -5,10 +5,19 @@ import { useMutation, useQuery } from "convex/react";
 import { api } from "@/convex/_generated/api";
 import type { Id } from "@/convex/_generated/dataModel";
 import { CATEGORIES } from "@/convex/lib/constants";
+import PageHero from "./PageHero";
 import ToolForm from "./ToolForm";
-import { ActivityLine, Chip, statusTone, useAction } from "./ui";
+import { ActivityLine, Chip, EmptyBlock, dayCount, shortDate, statusTone, useAction } from "./ui";
 
 type Tab = "browse" | "listings" | "requests" | "incoming";
+
+const BAR: Record<string, string> = {
+  pending: "var(--accent)",
+  approved: "#3f9d6a",
+  returned: "#6b7f73",
+  declined: "#c4483a",
+  cancelled: "#c4483a",
+};
 
 export default function Dashboard() {
   const syncMe = useMutation(api.users.syncMe);
@@ -19,31 +28,61 @@ export default function Dashboard() {
     syncMe().then(() => setReady(true), () => setReady(false));
   }, [syncMe]);
 
-  if (!ready) return <p className="empty">Setting up your account…</p>;
+  const me = useQuery(api.users.me, ready ? {} : "skip");
+  const listings = useQuery(api.tools.myListings, ready ? {} : "skip");
+  const requests = useQuery(api.loans.myRequests, ready ? {} : "skip");
+  const incoming = useQuery(api.loans.incoming, ready ? {} : "skip");
 
-  const tabs: Array<[Tab, string]> = [
-    ["browse", "Browse tools"],
-    ["listings", "My listings"],
-    ["requests", "My requests"],
-    ["incoming", "Incoming requests"],
+  const waiting = incoming?.filter((l) => l.status === "pending").length ?? 0;
+  const onLoan = listings?.filter((t) => t.status === "on_loan").length ?? 0;
+  const first = me?.name?.split(" ")[0];
+
+  const tabs: Array<[Tab, string, number | null]> = [
+    ["browse", "Browse tools", null],
+    ["listings", "My listings", listings?.length ?? null],
+    ["requests", "My requests", requests?.length ?? null],
+    ["incoming", "Incoming requests", waiting || null],
   ];
+
   return (
     <>
-      <nav className="tabs" role="tablist">
-        {tabs.map(([key, label]) => (
-          <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
-            {label}
-          </button>
-        ))}
-      </nav>
-      <div className="tabpanel" key={tab}>
-      {tab === "browse" && <Browse />}
-      {tab === "listings" && <Listings />}
-      {tab === "requests" && <MyRequests />}
-      {tab === "incoming" && <Incoming />}
-      </div>
+      <PageHero
+        title={first ? `Hi ${first}.` : "Your loop"}
+        sub="Browse tools, manage your listings, and answer requests."
+        stats={[
+          { value: listings?.length ?? 0, label: "tools listed" },
+          { value: onLoan, label: "out on loan" },
+          { value: waiting, label: "waiting for your answer" },
+        ]}
+      />
+      <main className="wrap app">
+        {!ready ? (
+          <p className="emptyblock">Setting up your account…</p>
+        ) : (
+          <>
+            <nav className="tabs" role="tablist">
+              {tabs.map(([key, label, count]) => (
+                <button key={key} role="tab" aria-selected={tab === key} onClick={() => setTab(key)}>
+                  {label}
+                  {count !== null && <span className={`count ${key === "incoming" ? "hot" : ""}`}>{count}</span>}
+                </button>
+              ))}
+            </nav>
+            <div className="tabpanel" key={tab}>
+              {tab === "browse" && <Browse />}
+              {tab === "listings" && <Listings />}
+              {tab === "requests" && <MyRequests goBrowse={() => setTab("browse")} />}
+              {tab === "incoming" && <Incoming />}
+            </div>
+          </>
+        )}
+      </main>
     </>
   );
+}
+
+function ErrorLine({ error }: { error: string | null }) {
+  return error ? <div className="error" role="alert">{error}</div> : null;
 }
 
 function Browse() {
@@ -55,57 +94,58 @@ function Browse() {
   const [openId, setOpenId] = useState<string | null>(null);
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
+  const today = new Date().toISOString().slice(0, 10);
 
   return (
     <>
-      <div className="toolbar">
-        <label>
-          Category
-          <select value={category} onChange={(e) => setCategory(e.target.value)}>
-            <option value="">All</option>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </label>
+      <div className="filters" role="group" aria-label="Filter by category">
+        <button className="pill" aria-pressed={category === ""} onClick={() => setCategory("")}>All</button>
+        {CATEGORIES.map((c) => (
+          <button key={c} className="pill" aria-pressed={category === c} onClick={() => setCategory(category === c ? "" : c)}>{c}</button>
+        ))}
       </div>
-      {error && <div className="error" role="alert">{error}</div>}
-      {tools === undefined ? <p className="empty">Loading…</p> : tools.length === 0 ? (
-        <p className="empty">No tools match.</p>
+      <ErrorLine error={error} />
+      {tools === undefined ? <p className="emptyblock">Loading…</p> : tools.length === 0 ? (
+        <EmptyBlock title="Nothing here yet" text={category ? `No ${category.toLowerCase()} listed.` : "No tools are listed. List the first one from My listings."} />
       ) : (
-        <ul className="list">
+        <ul className="cards">
           {tools.map((t) => (
-            <li key={t.id} className="item">
-              <div className="body">
-                <div className="title">{t.name} <Chip>{t.category}</Chip> <Chip tone={statusTone(t.status)}>{t.status === "on_loan" ? "On loan" : "Available"}</Chip></div>
-                <div className="meta">
-                  {t.condition} · {t.isMine ? "yours" : t.ownerName}
-                  {t.ownerTrusted && " ✓ Trusted lender"}
-                  {t.description && ` — ${t.description}`}
-                </div>
-                {openId === t.id && (
-                  <form
-                    className="toolbar"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      const ok = await run(() => request({ toolId: t.id as Id<"tools">, startDate: start, endDate: end }));
-                      if (ok) setOpenId(null);
-                    }}
-                  >
-                    <input type="date" value={start} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setStart(e.target.value)} required aria-label="Start date" />
-                    <input type="date" value={end} min={start || new Date().toISOString().slice(0, 10)} onChange={(e) => setEnd(e.target.value)} required aria-label="End date" />
-                    <button className="btn small">Send request</button>
-                  </form>
-                )}
+            <li key={t.id} className="card">
+              <div className="card-top">
+                <Chip>{t.category}</Chip>
+                <Chip tone={statusTone(t.status)}>{t.status === "on_loan" ? "On loan" : "Available"}</Chip>
               </div>
-              <div className="actions">
+              <h3 className="name">{t.name}</h3>
+              <p className="meta">
+                {t.condition} · {t.isMine ? "Yours" : `Lent by ${t.ownerName}`}
+                {t.ownerTrusted && <> <Chip tone="ok">Trusted lender</Chip></>}
+              </p>
+              {t.description && <p className="desc">{t.description}</p>}
+              {openId === t.id && (
+                <form
+                  className="daterange"
+                  onSubmit={async (e) => {
+                    e.preventDefault();
+                    const ok = await run(() => request({ toolId: t.id as Id<"tools">, startDate: start, endDate: end }));
+                    if (ok) setOpenId(null);
+                  }}
+                >
+                  <label>From<input type="date" value={start} min={today} onChange={(e) => setStart(e.target.value)} required /></label>
+                  <label>Until<input type="date" value={end} min={start || today} onChange={(e) => setEnd(e.target.value)} required /></label>
+                  <div className="daterange-foot">
+                    <span>{start && end && end >= start ? `${dayCount(start, end)} day${dayCount(start, end) === 1 ? "" : "s"}` : "Pick the dates"}</span>
+                    <button className="btn small">Send request</button>
+                  </div>
+                </form>
+              )}
+              <div className="card-actions">
                 {!t.isMine && (
-                  <button className="btn small secondary" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
-                    Request to borrow
+                  <button className="btn small" onClick={() => setOpenId(openId === t.id ? null : t.id)}>
+                    {openId === t.id ? "Close" : "Request to borrow"}
                   </button>
                 )}
                 {t.canRemove && !t.isMine && (
-                  <button className="btn small danger" onClick={() => run(() => remove({ toolId: t.id as Id<"tools"> }))}>
-                    Remove (admin)
-                  </button>
+                  <button className="btn small danger" onClick={() => run(() => remove({ toolId: t.id as Id<"tools"> }))}>Remove (admin)</button>
                 )}
               </div>
             </li>
@@ -123,18 +163,21 @@ function Listings() {
   return (
     <>
       <ToolForm />
-      {error && <div className="error" role="alert">{error}</div>}
-      {tools === undefined ? <p className="empty">Loading…</p> : tools.length === 0 ? (
-        <p className="empty">You haven&apos;t listed anything yet.</p>
+      <ErrorLine error={error} />
+      {tools === undefined ? <p className="emptyblock">Loading…</p> : tools.length === 0 ? (
+        <EmptyBlock title="Your shelf is empty" text="List something you rarely use. Neighbors can then ask to borrow it." />
       ) : (
-        <ul className="list">
+        <ul className="cards">
           {tools.map((t) => (
-            <li key={t.id} className="item">
-              <div className="body">
-                <div className="title">{t.name} <Chip>{t.category}</Chip> <Chip tone={statusTone(t.status)}>{t.status === "on_loan" ? "On loan" : "Available"}</Chip></div>
-                <div className="meta">{t.condition}{t.description && ` — ${t.description}`}</div>
+            <li key={t.id} className="card">
+              <div className="card-top">
+                <Chip>{t.category}</Chip>
+                <Chip tone={statusTone(t.status)}>{t.status === "on_loan" ? "On loan" : "Available"}</Chip>
               </div>
-              <div className="actions">
+              <h3 className="name">{t.name}</h3>
+              <p className="meta">{t.condition}</p>
+              {t.description && <p className="desc">{t.description}</p>}
+              <div className="card-actions">
                 <button className="btn small danger" onClick={() => run(() => remove({ toolId: t.id as Id<"tools"> }))}>Delete</button>
               </div>
             </li>
@@ -145,29 +188,55 @@ function Listings() {
   );
 }
 
-function MyRequests() {
+type LoanView = {
+  id: Id<"loans">;
+  toolName: string;
+  counterpartyName: string;
+  startDate: string;
+  endDate: string;
+  status: string;
+  overdue: boolean;
+  activity: Array<{ type: "notification" | "reminder" | "failure"; status: string; at: number }>;
+};
+
+function LoanRow({ l, who, children }: { l: LoanView; who: string; children?: React.ReactNode }) {
+  const days = dayCount(l.startDate, l.endDate);
+  return (
+    <li className="loan" style={{ ["--bar" as string]: l.overdue ? "#c4483a" : BAR[l.status] }}>
+      <div className="dates">
+        <strong>{shortDate(l.startDate)}</strong>
+        <span>to {shortDate(l.endDate)}</span>
+        <small>{days > 0 ? `${days} day${days === 1 ? "" : "s"}` : "dates need a fix"}</small>
+      </div>
+      <div className="body">
+        <h3 className="name">{l.toolName}</h3>
+        <p className="meta">{who} {l.counterpartyName}</p>
+        <div className="chips">
+          <Chip tone={statusTone(l.status)}>{l.status}</Chip>
+          {l.overdue && <Chip tone="bad">overdue</Chip>}
+        </div>
+        <ActivityLine events={l.activity} />
+      </div>
+      <div className="actions">{children}</div>
+    </li>
+  );
+}
+
+function MyRequests({ goBrowse }: { goBrowse: () => void }) {
   const loans = useQuery(api.loans.myRequests, {});
   const cancel = useMutation(api.loans.cancel);
   const { run, error } = useAction();
-  if (loans === undefined) return <p className="empty">Loading…</p>;
-  if (loans.length === 0) return <p className="empty">You haven&apos;t requested anything yet.</p>;
+  if (loans === undefined) return <p className="emptyblock">Loading…</p>;
+  if (loans.length === 0)
+    return <EmptyBlock title="No requests yet" text="Find a tool and ask for the dates you need." action={<button className="btn" onClick={goBrowse}>Browse tools</button>} />;
   return (
     <>
-      {error && <div className="error" role="alert">{error}</div>}
-      <ul className="list">
+      <ErrorLine error={error} />
+      <ul className="loans">
         {loans.map((l) => (
-          <li key={l.id} className="item">
-            <div className="body">
-              <div className="title">{l.toolName} <Chip tone={statusTone(l.status)}>{l.status}</Chip> {l.overdue && <Chip tone="bad">overdue</Chip>}</div>
-              <div className="meta">{l.startDate} → {l.endDate} · from {l.counterpartyName}</div>
-              <ActivityLine events={l.activity} />
-            </div>
-            {l.status === "pending" && (
-              <div className="actions">
-                <button className="btn small secondary" onClick={() => run(() => cancel({ loanId: l.id }))}>Cancel</button>
-              </div>
-            )}
-          </li>
+          <LoanRow key={l.id} l={l} who="From">
+            {l.status === "pending" && <button className="btn small secondary" onClick={() => run(() => cancel({ loanId: l.id }))}>Cancel request</button>}
+          </LoanRow>
         ))}
       </ul>
     </>
@@ -179,31 +248,22 @@ function Incoming() {
   const respond = useMutation(api.loans.respond);
   const markReturned = useMutation(api.loans.markReturned);
   const { run, error } = useAction();
-  if (loans === undefined) return <p className="empty">Loading…</p>;
-  if (loans.length === 0) return <p className="empty">No requests for your tools yet.</p>;
+  if (loans === undefined) return <p className="emptyblock">Loading…</p>;
+  if (loans.length === 0) return <EmptyBlock title="Nothing to answer" text="When a neighbor asks to borrow one of your tools, it shows up here." />;
   return (
     <>
-      {error && <div className="error" role="alert">{error}</div>}
-      <ul className="list">
+      <ErrorLine error={error} />
+      <ul className="loans">
         {loans.map((l) => (
-          <li key={l.id} className="item">
-            <div className="body">
-              <div className="title">{l.toolName} <Chip tone={statusTone(l.status)}>{l.status}</Chip> {l.overdue && <Chip tone="bad">overdue</Chip>}</div>
-              <div className="meta">{l.startDate} → {l.endDate} · requested by {l.counterpartyName}</div>
-              <ActivityLine events={l.activity} />
-            </div>
-            <div className="actions">
-              {l.status === "pending" && (
-                <>
-                  <button className="btn small" onClick={() => run(() => respond({ loanId: l.id, decision: "approved" }))}>Approve</button>
-                  <button className="btn small secondary" onClick={() => run(() => respond({ loanId: l.id, decision: "declined" }))}>Decline</button>
-                </>
-              )}
-              {l.status === "approved" && (
-                <button className="btn small" onClick={() => run(() => markReturned({ loanId: l.id }))}>Mark returned</button>
-              )}
-            </div>
-          </li>
+          <LoanRow key={l.id} l={l} who="Requested by">
+            {l.status === "pending" && (
+              <>
+                <button className="btn small" onClick={() => run(() => respond({ loanId: l.id, decision: "approved" }))}>Approve</button>
+                <button className="btn small secondary" onClick={() => run(() => respond({ loanId: l.id, decision: "declined" }))}>Decline</button>
+              </>
+            )}
+            {l.status === "approved" && <button className="btn small" onClick={() => run(() => markReturned({ loanId: l.id }))}>Mark returned</button>}
+          </LoanRow>
         ))}
       </ul>
     </>
