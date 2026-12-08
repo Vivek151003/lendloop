@@ -1,0 +1,185 @@
+{
+  "name": "LendLoop - Error workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "8a70a276-a534-5ab6-87a7-e8e38492c6d7",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const crypto = require('crypto');\nconst sign = (body) => {\n  const ts = String(Math.floor(Date.now() / 1000));\n  const sig = 'sha256=' + crypto.createHmac('sha256', $env.N8N_TO_LENDLOOP_HMAC_SECRET).update(ts + '.' + body).digest('hex');\n  return { ts, sig };\n};\nconst mask = (c) => String(c || '').replace(/^(.).*(@.*)$/, '$1***$2');\nconst e = $json;\nconst exec = e.execution || {};\nconst w = e.workflow || {};\n// Strip URLs (may embed webhook tokens) and cap length: no secrets/PII in failure records.\nconst clean = (s) => String(s || '').replace(/https?:\\/\\/\\S+/g, '<url>').slice(0, 200);\nconst message = `${clean(exec.lastNodeExecuted)}: ${clean(exec.error && exec.error.message)}`;\nconsole.error(`[LendLoop ERROR] workflow=\"${w.name}\" execution=${exec.id} ${message}`);\nconst body = JSON.stringify({ executionId: String(exec.id || Date.now()), workflow: String(w.name || 'unknown'), message });\nreturn [{ json: { url: $env.CONVEX_SITE_URL + '/failure-result', body, ...sign(body),\n  discordText: `LendLoop automation failed: ${w.name} (execution ${exec.id})` } }];"
+      },
+      "id": "b44678d3-fc2b-592e-bbc2-a48d15f53cee",
+      "name": "Log + sign failure record",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        220,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Authorization",
+              "value": "=Bearer {{ $env.N8N_TO_LENDLOOP_BEARER }}"
+            },
+            {
+              "name": "x-lendloop-timestamp",
+              "value": "={{ $json.ts }}"
+            },
+            {
+              "name": "x-lendloop-signature",
+              "value": "={{ $json.sig }}"
+            }
+          ]
+        },
+        "options": {
+          "timeout": 10000
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ $json.body }}"
+      },
+      "id": "e1f23aab-fbb3-5821-94e2-67bb65127d42",
+      "name": "Write failure to Convex",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        200
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "73d06b37-f319-5a0c-8d8e-2e167bf89017",
+              "leftValue": "={{ !!$env.DISCORD_WEBHOOK_URL }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "26c342f6-ca22-560a-ad4b-864f310af224",
+      "name": "Discord configured?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        660,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.DISCORD_WEBHOOK_URL }}",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ content: $('Log + sign failure record').first().json.discordText }) }}",
+        "options": {
+          "timeout": 10000
+        }
+      },
+      "id": "65852c3e-cebd-5b64-b0de-833a26ac2661",
+      "name": "Discord alert (optional)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        880,
+        120
+      ],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Log + sign failure record",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Log + sign failure record": {
+      "main": [
+        [
+          {
+            "node": "Write failure to Convex",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Write failure to Convex": {
+      "main": [
+        [
+          {
+            "node": "Discord configured?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Discord configured?": {
+      "main": [
+        [
+          {
+            "node": "Discord alert (optional)",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "executionTimeout": 120
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "tags": []
+}
