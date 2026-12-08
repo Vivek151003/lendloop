@@ -12,7 +12,7 @@ export default function PublicTools() {
   const shown = (tools ?? []).filter((t) => !cat || t.category === cat);
 
   if (tools === undefined) return <p className="empty">Loading the shelf…</p>;
-  if (tools.length === 0) return <p className="empty">The shelf is empty. Be the first to lend something.</p>;
+  if (tools.length === 0) return <p className="empty">Nothing is listed yet. Sign in and list the first tool.</p>;
   return (
     <>
       <div className="filters" role="group" aria-label="Filter by category">

@@ -11,3 +11,4 @@ next-env.d.ts
 n8n/data
 coverage
 .DS_Store
+.next-*

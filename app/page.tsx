@@ -20,10 +20,8 @@ export default function Landing() {
           <ScrollRing />
           <div className="wide">
             <h1>
-              <span className="line"><span style={{ "--i": 0 } as React.CSSProperties}>Borrow what</span></span>
-              <span className="line"><span style={{ "--i": 1 } as React.CSSProperties}>you need.</span></span>
-              <span className="line"><span style={{ "--i": 2 } as React.CSSProperties}>Lend what</span></span>
-              <span className="line"><span style={{ "--i": 3 } as React.CSSProperties}>you don&apos;t.</span></span>
+              <span className="line"><span style={{ "--i": 0 } as React.CSSProperties}>Borrow what you need.</span></span>
+              <span className="line"><span style={{ "--i": 1 } as React.CSSProperties}>Lend what you don&apos;t.</span></span>
             </h1>
             <p className="lede">LendLoop is a tool shelf for your street. List what you own, ask for what you need.</p>
             <div className="cta">
@@ -36,6 +34,7 @@ export default function Landing() {
                   </SignInButton>
                 )
               )}
+              <a href="#shelf" className="btn big secondary">See what is on the shelf</a>
             </div>
           </div>
         </section>
@@ -44,7 +43,11 @@ export default function Landing() {
           <div className="wrap">
             <div className="shelf-head">
               <Reveal as="h2">
-                {tools === undefined ? "On the shelf" : `${tools.length} ${tools.length === 1 ? "tool" : "tools"} ready to borrow`}
+                {tools === undefined
+                  ? "On the shelf"
+                  : tools.length === 0
+                    ? "The shelf is waiting for its first tool"
+                    : `${tools.length} ${tools.length === 1 ? "tool" : "tools"} ready to borrow`}
               </Reveal>
               <Reveal as="p" delay={1}>Names and categories only. Sign in to see who is lending and to ask for dates.</Reveal>
             </div>
@@ -53,7 +56,7 @@ export default function Landing() {
         </section>
 
         <section className="section loop-steps">
-          <div className="wide" style={{ maxWidth: 1480, margin: "0 auto" }}>
+          <div className="wide">
             <ol>
               <Reveal as="li">List what is gathering dust.</Reveal>
               <Reveal as="li" delay={1}>A neighbor asks for the dates.</Reveal>
