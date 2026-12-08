@@ -88,8 +88,8 @@ function Browse() {
                       if (ok) setOpenId(null);
                     }}
                   >
-                    <input type="date" value={start} onChange={(e) => setStart(e.target.value)} required aria-label="Start date" />
-                    <input type="date" value={end} onChange={(e) => setEnd(e.target.value)} required aria-label="End date" />
+                    <input type="date" value={start} min={new Date().toISOString().slice(0, 10)} onChange={(e) => setStart(e.target.value)} required aria-label="Start date" />
+                    <input type="date" value={end} min={start || new Date().toISOString().slice(0, 10)} onChange={(e) => setEnd(e.target.value)} required aria-label="End date" />
                     <button className="btn small">Send request</button>
                   </form>
                 )}
