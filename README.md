@@ -47,7 +47,7 @@ npx convex env set N8N_TO_LENDLOOP_HMAC_SECRET   "$(openssl rand -hex 32)"
 npx convex env set N8N_TO_LENDLOOP_BEARER        "$(openssl rand -hex 32)"
 npx convex env get LENDLOOP_TO_N8N_HMAC_SECRET   # you need these three values for n8n/.env too
 ```
-Note the **HTTP Actions URL** (`https://<name>.convex.site`, dashboard → Settings → URL & Deploy Key) for n8n.
+Note the **HTTP Actions URL** (`https://<name>.<region>.convex.site`, dashboard → Settings → URL & Deploy Key) for n8n.
 
 ### 4. Run the app
 ```bash
