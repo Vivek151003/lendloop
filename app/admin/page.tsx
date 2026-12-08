@@ -18,8 +18,8 @@ export default function AdminPage() {
   return (
     <>
       <Header />
-      <main className="wrap">
-        <h2>Admin</h2>
+      <main className="wrap app">
+        <h1 className="page-title">Admin</h1>
         {me === undefined ? <p className="empty">Loading…</p> : !isAdmin ? (
           <p className="empty">Admins only.</p>
         ) : (

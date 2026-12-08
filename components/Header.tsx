@@ -17,8 +17,8 @@ export default function Header() {
         <span className="grow" />
         {isAuthenticated && (
           <>
-            <Link href="/dashboard">Dashboard</Link>
-            {me?.role === "admin" && <Link href="/admin">Admin</Link>}
+            <Link href="/dashboard" className="navlink">Dashboard</Link>
+            {me?.role === "admin" && <Link href="/admin" className="navlink">Admin</Link>}
             <UserButton />
           </>
         )}

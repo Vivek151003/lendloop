@@ -36,10 +36,12 @@ export default function Dashboard() {
           </button>
         ))}
       </nav>
+      <div className="tabpanel" key={tab}>
       {tab === "browse" && <Browse />}
       {tab === "listings" && <Listings />}
       {tab === "requests" && <MyRequests />}
       {tab === "incoming" && <Incoming />}
+      </div>
     </>
   );
 }

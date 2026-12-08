@@ -9,8 +9,9 @@ export default function DashboardPage() {
   return (
     <>
       <Header />
-      <main className="wrap">
-        <h2>Dashboard</h2>
+      <main className="wrap app">
+        <h1 className="page-title">Your loop</h1>
+        <p className="page-sub">Browse tools, manage your listings, and answer requests.</p>
         {isLoading ? <p className="empty">Loading…</p> : isAuthenticated ? <Dashboard /> : (
           <p className="empty">Please sign in.</p>
         )}
