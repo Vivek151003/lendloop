@@ -1,0 +1,39 @@
+# n8n (self-hosted, free) + a Cloudflare quick tunnel so Convex cloud can reach the webhook.
+# Usage:  cp n8n/.env.example n8n/.env   (fill in values)   then
+#         docker compose -f n8n/docker-compose.yml up -d
+# Tunnel URL:  docker compose -f n8n/docker-compose.yml logs cloudflared | grep trycloudflare
+# Then put that URL in n8n/.env as WEBHOOK_URL (with trailing slash) and run
+#         docker compose -f n8n/docker-compose.yml up -d n8n
+services:
+  n8n:
+    image: docker.n8n.io/n8nio/n8n:latest # pin an exact version in production
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:5678:5678" # editor only on localhost; the tunnel is the only public path
+    environment:
+      WEBHOOK_URL: ${WEBHOOK_URL:-http://localhost:5678/}
+      GENERIC_TIMEZONE: ${GENERIC_TIMEZONE:-UTC}
+      TZ: ${GENERIC_TIMEZONE:-UTC}
+      # Code nodes need crypto (HMAC) and read secrets from env vars:
+      NODE_FUNCTION_ALLOW_BUILTIN: crypto
+      N8N_BLOCK_ENV_ACCESS_IN_NODE: "false"
+      # Secrets live ONLY in n8n/.env (git-ignored), never in workflow JSON:
+      LENDLOOP_TO_N8N_HMAC_SECRET: ${LENDLOOP_TO_N8N_HMAC_SECRET:?set in n8n/.env}
+      N8N_TO_LENDLOOP_HMAC_SECRET: ${N8N_TO_LENDLOOP_HMAC_SECRET:?set in n8n/.env}
+      N8N_TO_LENDLOOP_BEARER: ${N8N_TO_LENDLOOP_BEARER:?set in n8n/.env}
+      CONVEX_SITE_URL: ${CONVEX_SITE_URL:?set in n8n/.env}
+      DISCORD_WEBHOOK_URL: ${DISCORD_WEBHOOK_URL:-}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "168"
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    restart: unless-stopped
+    command: tunnel --no-autoupdate --url http://n8n:5678
+    depends_on:
+      - n8n
+
+volumes:
+  n8n_data:
